@@ -1,6 +1,6 @@
 # See the OWNERS docs at https://go.k8s.io/owners
 
-appprovers:
+approvers:
   - j-skiba
   - mimowo
   - mbobrovskyi
