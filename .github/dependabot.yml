@@ -1,0 +1,14 @@
+version: 2
+updates:
+
+  # Maintain Dockerfiles
+  - package-ecosystem: "docker"
+    directories:
+      - "/tools/debug"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels:
+      - "ok-to-test"
+      - "release-note-none"
+      - "dependencies"
