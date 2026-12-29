@@ -8,13 +8,9 @@ steps:
   - name: 'gcr.io/k8s-staging-test-infra/gcb-docker-gcloud:v20260127-c1affcc8de'
     entrypoint: make
     args:
-      - debug-image-push
-      - importer-image-push
-      - kueue-populator-image-push
-      - kueue-priority-booster-image-push
-      - helm-chart-push
+      - image-pushing-postsubmit
     env:
-      - DOCKER_BUILDX_CMD=/buildx-entrypoint
+      - BUILDX_NO_DEFAULT_ATTESTATIONS=1
       - GOTOOLCHAIN=auto
 substitutions:
   # _GIT_TAG will be filled with a git-based tag for the image, of the form vYYYYMMDD-hash, and
