@@ -1,0 +1,81 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "AGENTS.md"
+
+tone_instructions: |
+  Before opening an issue, read and follow the instructions in AGENTS.md.
+  Keep issue title and description concise.
+
+reviews:
+  request_changes_workflow: false
+
+  high_level_summary_instructions: |
+    Keep the PR summary concise. Name the section "AI summary".
+
+    Add a "Suggested release note" sub-section with a release note suggestion describing
+    the user-facing change introduced by this PR.
+    Do not put the suggestion in a ```release-note block, because Prow reads the
+    first such block in the PR body. Use a ```text block instead.
+
+    * Describe the user-facing behavior change rather than implementation details.
+    * For bug fixes, prefer wording such as: <ScopingPrefix>: Fixed a bug that caused
+      [<incorrect behavior>] when <scenario>. Now <component> <correct behavior>.
+    * When feasible, scope the release note to the affected feature, sub-component,
+      or integration. Choose the most specific prefix that describes the user-facing
+      change. Examples include:
+      - Extensions and tools: `Kueue-populator:`, `PriorityBooster:`, `Importer:`,
+        `Debug:`, `Helm:`, `Documentation:`.
+      These examples are non-exhaustive. Use another feature, sub-component,
+      or integration name when it describes the change more accurately.
+    * Treat logs, metrics, and events as user-facing observability changes.
+    * Use `NONE` when there is no user-facing change.
+    * Use `ACTION REQUIRED:` only when users must take action when upgrading.
+
+    If the user-facing impact cannot be determined, state that instead of guessing.
+
+  path_filters:
+    - "!**/*_generated*.go"
+    - "!**/zz_generated.*.go"
+    - "!**/openapi_generated.go"
+    - "!vendor/**"
+
+  path_instructions:
+    - path: "extensions/*/pkg/controller/**/*.go"
+      instructions: |
+        Review reconciliation logic for correctness, idempotency, and proper
+        error handling. Ensure status updates use the status subresource.
+        Verify that new controller behavior is covered as described in
+        https://kueue.sigs.k8s.io/community/contribution_guidelines/writing_tests/.
+
+    - path: "extensions/*/pkg/constants/**/*.go"
+      instructions: |
+        Ensure no duplicate annotation, label, or environment variable keys.
+        Verify new constants follow the existing naming conventions.
+
+    - path: "charts/**"
+      instructions: |
+        Verify Helm template correctness and that values.yaml defaults are
+        consistent with the kustomize manifests in `extensions/*/config/`.
+
+    - path: "**/*_test.go"
+      instructions: |
+        Follow https://kueue.sigs.k8s.io/community/contribution_guidelines/writing_tests/.
+        Do not suggest `ginkgo.DescribeTable`.
+
+  auto_review:
+    enabled: true
+    ignore_title_keywords:
+      - "WIP"
+      - "DO NOT MERGE"
+    drafts: false
+    base_branches:
+      - "main"
+    labels:
+      - "!needs-ok-to-test"
+      - "!do-not-merge/work-in-progress"
+      - "!cncf-cla: no"
