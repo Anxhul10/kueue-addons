@@ -62,6 +62,7 @@ LD_FLAGS += -X '$(version_pkg).BuildDate=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)'
 
 # Tools, pinned in hack/tools/go.mod.
 GINKGO = $(BIN_DIR)/ginkgo
+GOTESTSUM = $(BIN_DIR)/gotestsum
 ENVTEST = $(BIN_DIR)/setup-envtest
 KUSTOMIZE = $(BIN_DIR)/kustomize
 GOLANGCI_LINT = $(BIN_DIR)/golangci-lint
@@ -85,6 +86,12 @@ GO_FMT ?= gofmt
 
 # ENVTEST_K8S_VERSION refers to the version of kubebuilder assets to be downloaded by envtest binary.
 ENVTEST_K8S_VERSION ?= 1.37
+ifeq ($(CI),true)
+GO_TEST_FLAGS ?= -race -count 3
+else
+GO_TEST_FLAGS ?= -race
+endif
+UNIT_TEST_TIMEOUT ?= 11m
 TEST_LOG_LEVEL ?= -3
 INTEGRATION_NPROCS ?= 4
 INTEGRATION_TARGET ?= ./test/integration/...
@@ -125,9 +132,17 @@ vet: ## Run go vet against code.
 	$(GO_CMD) vet ./...
 
 .PHONY: test
-test: ## Run unit tests.
-	mkdir -p $(ARTIFACTS)
-	$(GO_CMD) test $(shell $(GO_CMD) list ./... | grep -vE '/test/(integration|e2e)/') -coverprofile $(ARTIFACTS)/cover.out
+test: gotestsum ## Run unit tests.
+	mkdir -p "$(ARTIFACTS)"
+# GORACE log_path makes the race detector write each report to $(ARTIFACTS)/race.<pid>
+# so it is archived as a CI artifact. Otherwise the report only goes to stderr, which
+# gotestsum discards when a package fails under -race without an attributed test failure
+# (kubernetes-sigs/kueue#13290). The file is written only when a race is detected.
+# Use abspath because each package test binary runs with its package directory as CWD.
+	GORACE="log_path=$(abspath $(ARTIFACTS))/race" $(GOTESTSUM) --junitfile "$(ARTIFACTS)/junit.xml" -- \
+		-timeout=$(UNIT_TEST_TIMEOUT) $(GO_TEST_FLAGS) \
+		$(shell $(GO_CMD) list ./... | grep -vE '/test/(integration|e2e)/') \
+		-coverprofile "$(ARTIFACTS)/cover.out"
 
 .PHONY: test-integration
 test-integration: kueue-crds envtest ginkgo ## Run integration tests.
@@ -260,6 +275,10 @@ $(BIN_DIR):
 .PHONY: ginkgo
 ginkgo: $(BIN_DIR) ## Build the pinned Ginkgo test runner.
 	$(GO_CMD) -C $(HACK_TOOLS_DIR) build -o $(GINKGO) github.com/onsi/ginkgo/v2/ginkgo
+
+.PHONY: gotestsum
+gotestsum: $(BIN_DIR) ## Build the pinned gotestsum test runner.
+	$(GO_CMD) -C $(HACK_TOOLS_DIR) build -o $(GOTESTSUM) gotest.tools/gotestsum
 
 .PHONY: golangci-lint
 golangci-lint: $(BIN_DIR) ## Build the pinned golangci-lint tool.
